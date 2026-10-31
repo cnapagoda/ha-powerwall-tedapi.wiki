@@ -70,18 +70,25 @@ A time range is `{"fromDayOfWeek": 0, "toDayOfWeek": 6, "fromHour": 16, "fromMin
    ```
 2. **Convert** it to the write format: wrap it in `tariff_content_v2`, put each season's rates under `rates`, and each period's ranges under `periods` (see the table above).
 3. **Change the rate** you want, e.g. `ON_PEAK` 0.583 → 0.60.
-4. **Dry run** (the default) — checks the shape and shows what would be sent, without sending:
+4. **Dry run** (the default) — checks the shape, lists what Tesla would change (`warnings`) and shows what would be sent, without sending:
    ```yaml
    action: tesla_tedapi.set_tariff
    data:
      tou_settings: { "tariff_content_v2": { ... } }
    ```
-5. **Send** it with `dry_run: false`. The integration then reads the tariff back. `confirmed: true` means Tesla stored the rates you sent; otherwise a repair says so.
+5. **Send** it with `dry_run: false`. The integration then reads the tariff back for up to 25 seconds. `status` is:
+   - `confirmed`: Tesla shows the rates you sent.
+   - `pending` (Owner API only): Tesla doesn't show them yet; checked again in 35 minutes, with a repair if they still differ.
+   - `mismatch`: Tesla shows other rates; a repair says so. It clears once Tesla shows the rates you sent.
 
 ## What to expect from Tesla
 
 - If you send the read format, `set_tariff` refuses it and says so; nothing is sent.
 - Tesla may store a tariff in its own form (names, extra periods). The read-back compares **rates** (buy and sell per season and period), not names or layout.
+- Tesla changes some rates itself: negative rates become 0, and a buy rate below the sell rate is raised to match. The dry run warns about both, and the read-back allows for them.
+- Tesla leaves out fields that are 0 (a free rate, a range ending on Monday), so a tariff read back may look shorter than the one sent.
+- The dry run also warns about hours of a day in no period (or in two), days of the year in no season, prices without periods, and a missing `sell_tariff`.
+- Only `tariff_content_v2` is sent; other keys are refused.
 - A tariff from the Tesla app's utility list may be replaced by your custom one; Tesla shows custom tariffs as "Custom" in the app.
 - Cloud writes can be slow and are rate-limited by Tesla. If Tesla doesn't answer in time, the write may still have been applied — check with `get_tariff` before sending again.
 
