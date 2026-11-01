@@ -76,10 +76,24 @@ A time range is `{"fromDayOfWeek": 0, "toDayOfWeek": 6, "fromHour": 16, "fromMin
    data:
      tou_settings: { "tariff_content_v2": { ... } }
    ```
-5. **Send** it with `dry_run: false`. The integration then reads the tariff back for up to 25 seconds. `status` is:
+5. **Send** it with `dry_run: false`. The integration then reads the tariff back, for up to 25 seconds by default. `status` is:
    - `confirmed`: Tesla shows the rates you sent.
    - `pending` (Owner API only): Tesla doesn't show them yet; checked again in 35 minutes, with a repair if they still differ.
    - `mismatch`: Tesla shows other rates; a repair says so. It clears once Tesla shows the rates you sent.
+   - `unchanged` (with `only_if_changed`): these are the rates last sent, or Tesla already shows them; nothing was sent.
+
+## Dynamic prices (2.5.0)
+
+The **Dynamic price tariff** blueprint keeps Tesla's tariff in step with a price forecast, so the Powerwall can stay in **Time-Based Control** instead of being dispatched. Every 30 minutes it builds 48 half-hour periods for the next 24 hours from the forecast and sends them with `set_tariff`.
+
+- Defaults are for **Amber**. For **Octopus Energy** set the attribute to `rates` and the keys to `start`, `end`, `value_inc_vat`. For **Nord Pool** (the custom integration) set the attributes to `raw_today, raw_tomorrow` and the keys to `start`, `end`, `value`. Use the price scale for prices in cents.
+- Start with the **dry run** (on by default): it shows the price range and what Tesla would change, and sends nothing.
+- Put the Powerwall in **Time-Based Control** yourself.
+- Don't combine it with **Amber SmartShift** (it needs Self-Powered) or **PowerSync** (it writes the tariff itself).
+- With wholesale prices, expect Tesla to store negative prices as 0 and raise a buy price that's below the sell price.
+- Each write is a cloud command. On a Tesla Fleet developer account or a Teslemetry plan it counts towards your use. Unchanged rates aren't sent again, so it's at most 48 writes a day.
+
+For your own automations, `set_tariff` also takes `read_back` (`full`, `once` or `none`) and `only_if_changed`.
 
 ## What to expect from Tesla
 
